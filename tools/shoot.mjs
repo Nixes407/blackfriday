@@ -36,7 +36,7 @@ async function shoot(file, { width, height, hash = '#/', phone = false, prep }) 
     await page.waitForTimeout(800);
     const jpeg = await page.screenshot({ path: fileURLToPath(new URL(file, outDir)), type: 'jpeg', quality: 84 });
     const pageHeight = await page.evaluate(() => document.scrollingElement.scrollHeight);
-    const maxHeight = phone ? 20_000 : 4_000;
+    const maxHeight = phone ? 20_000 : 6_000;
     if (!(pageHeight >= height && pageHeight < maxHeight)) {
       console.warn(`Warning: ${file} document height ${pageHeight}px is outside [${height}, ${maxHeight})px`);
       process.exitCode = 1;

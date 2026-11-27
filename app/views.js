@@ -93,6 +93,34 @@ export function statsLine(shown, total) {
   return `<p class="stats">${count} &middot; <strong>${usd(saved)}</strong> saved off list price in this view</p>`;
 }
 
+/** How many deals in a set carry each verdict, keyed by the verdict code. */
+function bandCounts(deals) {
+  const counts = { NEW_LOW: 0, STRONG: 0, ROUTINE: 0, INFLATED: 0 };
+  for (const d of deals) counts[verdictOf(d)] += 1;
+  return counts;
+}
+
+/**
+ * The board's headline numbers: what was checked, what it adds up to, and how the
+ * evidence split. This is the strip a reader sees before any card, and the split is
+ * the part that makes the point: most "deals" are not new lows.
+ */
+export function statStrip(allDeals, shown) {
+  const saved = shown.reduce((sum, d) => sum + (d.was - d.price), 0);
+  const stores = new Set(shown.map((d) => d.store)).size;
+  const counts = bandCounts(shown);
+  const newLows = counts.NEW_LOW;
+  const share = shown.length === 0 ? 0 : Math.round((newLows / shown.length) * 100);
+  const cell = (value, label) => `<div class="stat"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
+  return `<div class="stat-strip" role="group" aria-label="Board summary">
+    ${cell(shown.length, shown.length === allDeals.length ? "deals checked" : `of ${allDeals.length} deals shown`)}
+    ${cell(usd(saved), "saved off list")}
+    ${cell(`${newLows}`, "at a new low")}
+    ${cell(`${share}%`, "are new lows")}
+    ${cell(stores, stores === 1 ? "store" : "stores")}
+  </div>`;
+}
+
 function emptyState(state) {
   if (state.verdict === "INFLATED") {
     return `<li class="empty">No deal earns this label today &mdash; and that's the point: we only call a "usual" price fake when we have evidence it is, and we don't have that on anything here right now.</li>`;
@@ -110,8 +138,9 @@ export function board(allDeals, state, categories, stores) {
   return `<section class="hero">
   <p class="eyebrow">Black Friday 2026 &middot; checked 2026-11-27</p>
   <h1>Is it really a deal?</h1>
-  <p class="lede">Every price below is scored against its own record, not just marked down. NEW LOW means we have never seen it cheaper; STRONG means a real cut with no record claim; ROUTINE means the "was" price is doing most of the work. Read the line on every card &mdash; that's the evidence, not decoration.</p>
+  <p class="lede">Every price below is scored against its own record, not just marked down. <b>NEW LOW</b> means we have never seen it cheaper; <b>STRONG</b> a real cut with no record claim; <b>ROUTINE</b> the "was" price doing most of the work; <b>LIST PRICE</b> no cut at all. The line on every card is the evidence.</p>
 </section>
+${statStrip(allDeals, shown)}
 ${filtersMarkup(categories, stores, state)}
 <div id="results">
   ${statsLine(shown, allDeals.length)}
@@ -121,7 +150,8 @@ ${filtersMarkup(categories, stores, state)}
 
 export function resultsOnly(allDeals, state) {
   const shown = matches(allDeals, state);
-  return `${statsLine(shown, allDeals.length)}
+  return `${statStrip(allDeals, shown)}
+${statsLine(shown, allDeals.length)}
 <ul class="board">${grid(shown, state)}</ul>`;
 }
 
