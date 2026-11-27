@@ -1,0 +1,6 @@
+[
+  { "file": "1-board.jpg", "path": "#/", "viewport": { "width": 1440, "height": 900 } },
+  { "file": "2-verdict.jpg", "path": "#/deal/roomba-105", "viewport": { "width": 1440, "height": 900 } },
+  { "file": "3-filtered.jpg", "path": "#/ (verdict filter: New low)", "viewport": { "width": 1440, "height": 900 } },
+  { "file": "4-phone.jpg", "path": "#/", "viewport": { "width": 390, "height": 844 } }
+]
