@@ -167,10 +167,7 @@ main {
   color: var(--amber-ink);
 }
 
-/* ------------------------------------------------------------------ stat strip
-   The board's headline numbers, read before any card. Sits under the h1 so the first
-   thing in the frame is what was checked, not a paragraph. Flex rather than a fixed
-   five-column grid: the widest value gets the room it needs and nothing collides. */
+/* -------------------------------------------------- stat strip (between the hero and filters) */
 
 .stat-strip {
   display: flex;
@@ -186,8 +183,8 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.32rem;
-  flex: 1 1 auto;
-  min-width: 6.5rem;
+  flex: 1 1 0;
+  min-width: min-content;
   padding: 0.8rem 1rem 0.78rem;
   border-left: 1px solid var(--line);
 }
@@ -213,22 +210,19 @@ main {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-soft);
-  white-space: nowrap;
 }
 
-/* at phone width the labels stop fitting on one line beside each other: two per row */
+/* Two cells per row at phone widths. */
 @media (max-width: 640px) {
   .stat {
-    flex: 1 1 42%;
-    min-width: 0;
+    flex-basis: 50%;
     padding: 0.7rem 0.8rem;
   }
   .stat-value {
-    font-size: 1.15rem;
+    font-size: clamp(1rem, 4.8vw, 1.15rem);
   }
   .stat-label {
     font-size: 0.6rem;
-    white-space: normal;
   }
   .stat:nth-child(odd) {
     border-left: 0;

@@ -111,11 +111,12 @@ export function statStrip(allDeals, shown) {
   const counts = bandCounts(shown);
   const newLows = counts.NEW_LOW;
   const share = shown.length === 0 ? 0 : Math.round((newLows / shown.length) * 100);
-  const cell = (value, label) => `<div class="stat"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
+  const allShown = shown.length === allDeals.length;
+  const cell = (value, label) => `<div class="stat"><span class="stat-value">${value}</span> <span class="stat-label">${label}</span></div>`;
   return `<div class="stat-strip" role="group" aria-label="Board summary">
-    ${cell(shown.length, shown.length === allDeals.length ? "deals checked" : `of ${allDeals.length} deals shown`)}
+    ${cell(allShown ? shown.length : `${shown.length} of ${allDeals.length}`, allShown ? "deals checked" : "deals shown")}
     ${cell(usd(saved), "saved off list")}
-    ${cell(`${newLows}`, "at a new low")}
+    ${cell(newLows, "at a new low")}
     ${cell(`${share}%`, "are new lows")}
     ${cell(stores, stores === 1 ? "store" : "stores")}
   </div>`;
@@ -134,25 +135,26 @@ export function grid(deals, state) {
 }
 
 export function board(allDeals, state, categories, stores) {
-  const shown = matches(allDeals, state);
+  const { strip, results } = resultsOnly(allDeals, state);
   return `<section class="hero">
   <p class="eyebrow">Black Friday 2026 &middot; checked 2026-11-27</p>
   <h1>Is it really a deal?</h1>
-  <p class="lede">Every price below is scored against its own record, not just marked down. <b>NEW LOW</b> means we have never seen it cheaper; <b>STRONG</b> a real cut with no record claim; <b>ROUTINE</b> the "was" price doing most of the work; <b>LIST PRICE</b> no cut at all. The line on every card is the evidence.</p>
+  <p class="lede">Every deal is scored against its own price record. Only a source-confirmed record earns <b>${escape(VERDICT_META.NEW_LOW.label)}</b>; each card shows the evidence for its verdict.</p>
 </section>
-${statStrip(allDeals, shown)}
+${strip}
 ${filtersMarkup(categories, stores, state)}
 <div id="results">
-  ${statsLine(shown, allDeals.length)}
-  <ul class="board">${grid(shown, state)}</ul>
+  ${results}
 </div>`;
 }
 
 export function resultsOnly(allDeals, state) {
   const shown = matches(allDeals, state);
-  return `${statStrip(allDeals, shown)}
-${statsLine(shown, allDeals.length)}
-<ul class="board">${grid(shown, state)}</ul>`;
+  return {
+    strip: statStrip(allDeals, shown),
+    results: `${statsLine(shown, allDeals.length)}
+  <ul class="board">${grid(shown, state)}</ul>`,
+  };
 }
 
 // ---------------------------------------------------------------- the deal page

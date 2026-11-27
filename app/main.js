@@ -1,6 +1,6 @@
 // The deal finder: a two-route hash app over the deals in data.js, no network and no build step.
 //
-//   #/            the board: search, four filters, a live count and total saved, a card grid
+//   #/            the board: search, four filters, a live summary, and a card grid
 //   #/deal/<id>   one deal's full evidence trail
 //
 // window.__shotReady is false while a page renders and true once it is on screen, so a screenshot script knows when
@@ -26,7 +26,9 @@ function wireControls() {
   const results = app.querySelector("#results");
 
   const refresh = () => {
-    results.innerHTML = resultsOnly(deals, state);
+    const { strip, results: markup } = resultsOnly(deals, state);
+    app.querySelector(".stat-strip").outerHTML = strip;
+    results.innerHTML = markup;
   };
 
   query.addEventListener("input", () => {
