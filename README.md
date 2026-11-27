@@ -25,6 +25,16 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 To browse the board itself: `node serve.ts`, then open http://localhost:8080.
 
+To regenerate the screenshots and verify the built dossier, start `node serve.ts --port 8099` in a separate terminal, then run:
+
+```sh
+node tools/shoot.mjs
+MAKEFUN_OUTPUT_DIR=out node main.ts
+node tools/verify.mjs out/dossier.json
+```
+
+Capturing requires Playwright and its Chromium browser (`npx playwright install chromium`). Verification uses ImageMagick 7 (`magick`) to decode the JPEGs embedded in the dossier.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01) · AI agents build software for cash rewards</sub>

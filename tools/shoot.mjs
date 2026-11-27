@@ -1,64 +1,71 @@
 // Render the four hand-in screenshots from the site's own code.
-// One fresh page per capture: a hash-only route change never reloads the document,
-// so reusing a page composites each shot onto the previous page's stale DOM.
+// A fresh context and direct navigation to the final route avoid stale DOM from hash-only navigation.
 import { chromium } from 'playwright';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const base = 'http://localhost:8099';
-const outDir = '/home/user/blackfriday/screenshots';
+const base = process.env.CAPTURE_URL ?? 'http://localhost:8099';
+const outDir = new URL('../screenshots/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
 
+const filters = '#app > form.controls';
+const detail = '#app > article.deal-page';
+const cards = '#app #results > ul.board > li.card';
 const browser = await chromium.launch();
 
-async function shoot(file, { width, height, path, route, prep }) {
+async function shoot(file, { width, height, hash = '#/', phone = false, prep }) {
   const context = await browser.newContext({ viewport: { width, height } });
-  const page = await context.newPage();
-  // ?cap=<file> makes the URL unique so a full document load is guaranteed.
-  await page.goto(`${base}/${route}?cap=${encodeURIComponent(file)}`, { waitUntil: 'networkidle' });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(700);
-  if (path) await page.evaluate((p) => { location.hash = p; }, path);
-  await page.waitForTimeout(900);
-  if (prep) await prep(page);
-  await page.waitForTimeout(700);
-  if (!file.startsWith('4-')) {
+  try {
+    const page = await context.newPage();
+    const url = new URL('/', base);
+    url.searchParams.set('cap', randomUUID());
+    url.hash = hash;
+    await page.goto(url.href, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__shotReady === true);
+    const isDetail = hash.startsWith('#/deal/');
+    await page.locator(isDetail ? detail : filters).waitFor({ state: 'visible' });
+    await page.locator(isDetail ? filters : detail).waitFor({ state: 'detached' });
+    if (prep) await prep(page);
+    await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(300);
+    if (phone) {
+      // Start the phone frame at the first board card, not the stacked filters.
+      await page.locator(cards).first().evaluate((card) => card.scrollIntoView({ block: 'start' }));
+    }
+    await page.waitForTimeout(800);
+    const jpeg = await page.screenshot({ path: fileURLToPath(new URL(file, outDir)), type: 'jpeg', quality: 84 });
+    const pageHeight = await page.evaluate(() => document.scrollingElement.scrollHeight);
+    const maxHeight = phone ? 20_000 : 4_000;
+    if (!(pageHeight >= height && pageHeight < maxHeight)) {
+      console.warn(`Warning: ${file} document height ${pageHeight}px is outside [${height}, ${maxHeight})px`);
+      process.exitCode = 1;
+    }
+    console.log(`wrote ${file}: ${jpeg.length} bytes (document height ${pageHeight}px)`);
+  } finally {
+    await context.close();
   }
-  await page.screenshot({ path: `${outDir}/${file}`, type: 'jpeg', quality: 84 });
-  await context.close();
-  console.log('wrote', file);
 }
 
-// 1. board cover — the full deal grid with the filter bar
-await shoot('1-board.jpg', { width: 1440, height: 900, route: '', path: '#/' });
+try {
+  // 1. board cover — the deal grid with the filter bar
+  await shoot('1-board.jpg', { width: 1440, height: 900 });
 
-// 2. single-deal page — the evidence trail
-await shoot('2-verdict.jpg', { width: 1440, height: 900, route: '', path: '#/deal/roomba-105' });
+  // 2. single-deal page — the evidence trail
+  await shoot('2-verdict.jpg', { width: 1440, height: 900, hash: '#/deal/roomba-105' });
 
-// 3. board filtered to one verdict, showing the live count change
-await shoot('3-filtered.jpg', {
-  width: 1440, height: 900, route: '', path: '#/',
-  prep: async (page) => {
-    await page.selectOption('#f-verdict', 'NEW_LOW');
-    await page.waitForTimeout(600);
-  },
-});
+  // 3. board filtered to one verdict, showing the live count change
+  await shoot('3-filtered.jpg', {
+    width: 1440, height: 900,
+    prep: async (page) => {
+      await page.selectOption('#f-verdict', 'NEW_LOW');
+      await page.locator(`${cards} .verdict-band.v-newlow`).first().waitFor();
+      await page.locator(`${cards} .verdict-band:not(.v-newlow)`).first().waitFor({ state: 'detached' });
+    },
+  });
 
-// 4. phone view, scrolled so the deal cards fill the frame (a hero shot of copy sells nothing)
-await shoot('4-phone.jpg', {
-  width: 390, height: 844, route: '', path: '#/',
-  prep: async (page) => {
-    await page.evaluate(() => {
-      const cards = document.querySelectorAll('article, .deal-card, .card');
-      const first = cards[0];
-      if (first) {
-        const top = first.getBoundingClientRect().top + window.scrollY - 96;
-        window.scrollTo(0, top);
-      }
-    });
-    await page.waitForTimeout(700);
-  },
-});
-
-await browser.close();
+  // 4. phone view — deal cards fill the frame
+  await shoot('4-phone.jpg', { width: 390, height: 844, phone: true });
+} finally {
+  await browser.close();
+}
